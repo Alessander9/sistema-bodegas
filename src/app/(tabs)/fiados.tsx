@@ -21,6 +21,7 @@ import {
   parseSolesToCentimos,
 } from '../../domain/money';
 import type { Centimos, Cliente } from '../../domain/types';
+import { obtenerConfiguracionBodega } from '../../repositories/configuracion.repo';
 import {
   crearCliente,
   listarClientes,
@@ -120,7 +121,8 @@ export default function FiadosScreen() {
   };
 
   const enviarRecordatorioWhatsApp = async (cliente: Cliente) => {
-    const mensaje = `Hola ${cliente.nombre}, te escribo de la bodega para recordarte tu saldo pendiente de ${centimosToSoles(
+    const config = await obtenerConfiguracionBodega();
+    const mensaje = `Hola ${cliente.nombre}, te escribo de ${config.nombre_bodega} para recordarte tu saldo pendiente de ${centimosToSoles(
       cliente.saldo_deuda_centimos
     )}. ¡Muchas gracias!`;
 

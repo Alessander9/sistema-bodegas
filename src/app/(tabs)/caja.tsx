@@ -2,15 +2,28 @@ import React, { useCallback, useState } from 'react';
 import {
   Alert,
   FlatList,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { useFocusEffect } from 'expo-router';
+import { BigButton } from '../../components/BigButton';
 import { centimosToSoles } from '../../domain/money';
-import type { ResumenCajaDia, VentaConDetalle } from '../../domain/types';
+import type {
+  ConfiguracionBodega,
+  ResumenCajaDia,
+  VentaConDetalle,
+} from '../../domain/types';
 import { obtenerResumenCajaDia } from '../../repositories/caja.repo';
+import {
+  actualizarConfiguracionBodega,
+  obtenerConfiguracionBodega,
+} from '../../repositories/configuracion.repo';
 import { anularVenta, listarVentasDelDia } from '../../repositories/ventas.repo';
 
 function extraerHora(iso: string): string {
@@ -22,15 +35,54 @@ export default function CajaScreen() {
   const [resumen, setResumen] = useState<ResumenCajaDia | null>(null);
   const [ventas, setVentas] = useState<VentaConDetalle[]>([]);
   const [anulandoId, setAnulandoId] = useState<string | null>(null);
+  const [config, setConfig] = useState<ConfiguracionBodega | null>(null);
+  const [configVisible, setConfigVisible] = useState(false);
+  const [nombreBodega, setNombreBodega] = useState('');
+  const [nombreDueno, setNombreDueno] = useState('');
+  const [telefonoBodega, setTelefonoBodega] = useState('');
+  const [savingConfig, setSavingConfig] = useState(false);
 
   const cargar = useCallback(async () => {
-    const [r, v] = await Promise.all([
+    const [r, v, cfg] = await Promise.all([
       obtenerResumenCajaDia(),
       listarVentasDelDia(),
+      obtenerConfiguracionBodega(),
     ]);
     setResumen(r);
     setVentas(v);
+    setConfig(cfg);
   }, []);
+
+  const abrirConfig = () => {
+    setNombreBodega(config?.nombre_bodega ?? 'Mi Bodega');
+    setNombreDueno(config?.nombre_dueno ?? '');
+    setTelefonoBodega(config?.telefono ?? '');
+    setConfigVisible(true);
+  };
+
+  const guardarConfig = async () => {
+    if (nombreBodega.trim().length === 0) {
+      Alert.alert('Dato requerido', 'Escribe el nombre de tu bodega.');
+      return;
+    }
+    setSavingConfig(true);
+    try {
+      const updated = await actualizarConfiguracionBodega({
+        nombre_bodega: nombreBodega.trim(),
+        nombre_dueno: nombreDueno.trim() || null,
+        telefono: telefonoBodega.trim() || null,
+      });
+      setConfig(updated);
+      setConfigVisible(false);
+    } catch (e) {
+      Alert.alert(
+        'Error',
+        e instanceof Error ? e.message : 'No se pudo guardar.'
+      );
+    } finally {
+      setSavingConfig(false);
+    }
+  };
 
   useFocusEffect(
     useCallback(() => {
@@ -87,13 +139,21 @@ export default function CajaScreen() {
         contentContainerStyle={styles.list}
         ListHeaderComponent={
           <View>
-            <Text style={styles.title}>Caja del día</Text>
-            {resumen ? (
-              <Text style={styles.dateSub}>
-                Fecha: {resumen.fecha_local} · {resumen.cantidad_ventas_completadas}{' '}
-                {resumen.cantidad_ventas_completadas === 1 ? 'venta' : 'ventas'}
-              </Text>
-            ) : null}
+            <View style={styles.headerTopRow}>
+              <View style={styles.flex1}>
+                <Text style={styles.title}>Caja del día</Text>
+                {resumen ? (
+                  <Text style={styles.dateSub}>
+                    {config?.nombre_bodega ?? 'Mi Bodega'} · {resumen.fecha_local} ·{' '}
+                    {resumen.cantidad_ventas_completadas}{' '}
+                    {resumen.cantidad_ventas_completadas === 1 ? 'venta' : 'ventas'}
+                  </Text>
+                ) : null}
+              </View>
+              <Pressable onPress={abrirConfig} style={styles.configBtn}>
+                <Text style={styles.configBtnText}>Mi bodega</Text>
+              </Pressable>
+            </View>
 
             {/* Tarjetas principales */}
             <View style={styles.heroGrid}>
@@ -230,6 +290,59 @@ export default function CajaScreen() {
           );
         }}
       />
+
+      <Modal
+        visible={configVisible}
+        animationType="fade"
+        transparent
+        onRequestClose={() => setConfigVisible(false)}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.modalOverlay}
+        >
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Datos de mi bodega</Text>
+            <Text style={styles.fieldLabel}>Nombre de la bodega *</Text>
+            <TextInput
+              value={nombreBodega}
+              onChangeText={setNombreBodega}
+              placeholder="Ej. Bodega Don Pepe"
+              placeholderTextColor="#94A3B8"
+              style={styles.modalInput}
+            />
+            <Text style={styles.fieldLabel}>Nombre del dueño (opcional)</Text>
+            <TextInput
+              value={nombreDueno}
+              onChangeText={setNombreDueno}
+              placeholder="Ej. José Pérez"
+              placeholderTextColor="#94A3B8"
+              style={styles.modalInput}
+            />
+            <Text style={styles.fieldLabel}>Celular de contacto (opcional)</Text>
+            <TextInput
+              value={telefonoBodega}
+              onChangeText={setTelefonoBodega}
+              placeholder="Ej. 987654321"
+              placeholderTextColor="#94A3B8"
+              keyboardType="phone-pad"
+              style={styles.modalInput}
+            />
+            <BigButton
+              title="Guardar datos"
+              loading={savingConfig}
+              onPress={guardarConfig}
+              style={styles.mb8}
+            />
+            <BigButton
+              title="Cancelar"
+              variant="secondary"
+              compact
+              onPress={() => setConfigVisible(false)}
+            />
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
     </View>
   );
 }
@@ -478,5 +591,67 @@ const styles = StyleSheet.create({
     color: '#B91C1C',
     fontSize: 13,
     fontWeight: '800',
+  },
+  headerTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  flex1: {
+    flex: 1,
+  },
+  configBtn: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: '#CBD5E1',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    minHeight: 42,
+    justifyContent: 'center',
+  },
+  configBtnText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.6)',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  modalCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    padding: 20,
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: '#0F172A',
+    marginBottom: 12,
+  },
+  fieldLabel: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#334155',
+    marginBottom: 6,
+  },
+  modalInput: {
+    borderWidth: 1.5,
+    borderColor: '#CBD5E1',
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: 16,
+    color: '#0F172A',
+    backgroundColor: '#F8FAFC',
+    minHeight: 48,
+    marginBottom: 12,
+  },
+  mb8: {
+    marginBottom: 8,
   },
 });

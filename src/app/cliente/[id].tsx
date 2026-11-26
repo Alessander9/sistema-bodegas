@@ -20,6 +20,7 @@ import {
   parseSolesToCentimos,
 } from '../../domain/money';
 import type { Cliente, MovimientoFiado } from '../../domain/types';
+import { obtenerConfiguracionBodega } from '../../repositories/configuracion.repo';
 import {
   listarMovimientosCliente,
   obtenerClientePorId,
@@ -91,7 +92,8 @@ export default function ClienteDetalleScreen() {
 
   const handleWhatsApp = async () => {
     if (!cliente) return;
-    const mensaje = `Hola ${cliente.nombre}, te escribo de la bodega para recordarte tu saldo pendiente de ${centimosToSoles(
+    const config = await obtenerConfiguracionBodega();
+    const mensaje = `Hola ${cliente.nombre}, te escribo de ${config.nombre_bodega} para recordarte tu saldo pendiente de ${centimosToSoles(
       cliente.saldo_deuda_centimos
     )}. ¡Gracias!`;
     const digitos = (cliente.telefono ?? '').replace(/\D/g, '');
