@@ -31,7 +31,8 @@
         {
           "cameraPermission": "Permite usar la cámara para escanear códigos de barras de productos."
         }
-      ]
+      ],
+      "expo-font"
     ]
   }
 }

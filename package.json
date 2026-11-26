@@ -9,6 +9,7 @@
     "expo-camera": "~58.0.14",
     "expo-clipboard": "~58.0.4",
     "expo-constants": "~58.0.16",
+    "expo-font": "~58.0.12",
     "expo-haptics": "~58.0.8",
     "expo-linking": "~58.0.17",
     "expo-router": "~58.0.32",
@@ -30,7 +31,7 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "test": "node --test src/domain/money.test.ts src/store/useCarritoStore.test.ts",
+    "test": "node --test src/domain/money.test.ts src/store/useCarritoStore.test.ts src/db/schema.test.ts",
     "test:money": "node --test src/domain/money.test.ts"
   },
   "private": true
