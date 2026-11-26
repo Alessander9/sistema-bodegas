@@ -7,6 +7,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { initDatabase } from '../db/client';
 import { seedDatosPruebaSiVacio } from '../db/seed';
 import { contarPendientesSync } from '../repositories/sync.repo';
+import { sincronizarPendientesBatch } from '../services/sync.service';
 
 export default function RootLayout() {
   const [dbReady, setDbReady] = useState(false);
@@ -57,13 +58,18 @@ export default function RootLayout() {
 
   useEffect(() => {
     if (!dbReady) return;
+    if (isOnline) {
+      void sincronizarPendientesBatch()
+        .then((res) => setPendientesSync(res.pendientesRestantes))
+        .catch(() => undefined);
+    }
     const interval = setInterval(() => {
       void contarPendientesSync()
         .then((c) => setPendientesSync(c.pendientes + c.errores))
         .catch(() => undefined);
     }, 10000);
     return () => clearInterval(interval);
-  }, [dbReady]);
+  }, [dbReady, isOnline]);
 
   if (dbError) {
     return (

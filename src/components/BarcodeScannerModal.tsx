@@ -6,6 +6,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { useAudioPlayer } from 'expo-audio';
 import {
   CameraView,
   useCameraPermissions,
@@ -13,6 +14,9 @@ import {
 } from 'expo-camera';
 import * as Haptics from 'expo-haptics';
 import { BigButton } from './BigButton';
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const BEEP_SOURCE = require('../../assets/beep.wav');
 
 export interface ScanFeedback {
   tipo: 'ok' | 'alerta';
@@ -40,6 +44,7 @@ export function BarcodeScannerModal({
   doneButtonLabel = 'Listo',
 }: BarcodeScannerModalProps) {
   const [permission, requestPermission] = useCameraPermissions();
+  const beepPlayer = useAudioPlayer(BEEP_SOURCE);
   const [torchOn, setTorchOn] = useState(false);
   const [feedback, setFeedback] = useState<ScanFeedback | null>(null);
 
@@ -107,6 +112,13 @@ export function BarcodeScannerModal({
       }
 
       try {
+        await beepPlayer.seekTo(0);
+        beepPlayer.play();
+      } catch {
+        // Ignorar si el audio no está disponible
+      }
+
+      try {
         const res = await onBarcodeScanned(codigo);
         if (res) {
           mostrarFeedback(res);
@@ -118,7 +130,7 @@ export function BarcodeScannerModal({
         }, 350);
       }
     },
-    [mostrarFeedback, onBarcodeScanned]
+    [beepPlayer, mostrarFeedback, onBarcodeScanned]
   );
 
   return (

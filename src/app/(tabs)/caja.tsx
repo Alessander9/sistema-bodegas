@@ -35,6 +35,7 @@ export default function CajaScreen() {
   const [resumen, setResumen] = useState<ResumenCajaDia | null>(null);
   const [ventas, setVentas] = useState<VentaConDetalle[]>([]);
   const [anulandoId, setAnulandoId] = useState<string | null>(null);
+  const [expandedSaleId, setExpandedSaleId] = useState<string | null>(null);
   const [config, setConfig] = useState<ConfiguracionBodega | null>(null);
   const [configVisible, setConfigVisible] = useState(false);
   const [nombreBodega, setNombreBodega] = useState('');
@@ -228,12 +229,16 @@ export default function CajaScreen() {
         renderItem={({ item }) => {
           const esAnulada = item.estado === 'ANULADA';
           const esUltima = item.id === primeraCompletadaId;
+          const expandida = expandedSaleId === item.id;
           const resumenItems = item.items
             .map((it) => `${it.cantidad}x ${it.descripcion_item}`)
             .join(', ');
 
           return (
-            <View
+            <Pressable
+              onPress={() =>
+                setExpandedSaleId((prev) => (prev === item.id ? null : item.id))
+              }
               style={[
                 styles.saleCard,
                 esUltima && styles.saleCardLatest,
@@ -254,9 +259,39 @@ export default function CajaScreen() {
                 <Text style={styles.saleTime}>{extraerHora(item.creado_en)}</Text>
               </View>
 
-              <Text style={styles.saleItems} numberOfLines={2}>
-                {resumenItems || 'Venta'}
-              </Text>
+              {!expandida ? (
+                <Text style={styles.saleItems} numberOfLines={2}>
+                  {resumenItems || 'Venta'}
+                </Text>
+              ) : (
+                <View style={styles.detailBox}>
+                  {item.items.map((det) => (
+                    <View key={det.id} style={styles.detailRow}>
+                      <Text style={styles.detailItemText}>
+                        {det.cantidad}x {det.descripcion_item}
+                      </Text>
+                      <Text style={styles.detailItemSub}>
+                        {centimosToSoles(det.subtotal_centimos)}
+                      </Text>
+                    </View>
+                  ))}
+                  {item.metodo_pago === 'EFECTIVO' &&
+                  item.monto_recibido_centimos !== null ? (
+                    <Text style={styles.detailMeta}>
+                      Recibido: {centimosToSoles(item.monto_recibido_centimos)} ·
+                      Vuelto: {centimosToSoles(item.vuelto_centimos ?? 0)}
+                    </Text>
+                  ) : null}
+                  {esAnulada && item.anulado_en ? (
+                    <Text style={styles.detailAnnulled}>
+                      Anulada a las {extraerHora(item.anulado_en)}
+                      {item.motivo_anulacion
+                        ? ` (${item.motivo_anulacion})`
+                        : ''}
+                    </Text>
+                  ) : null}
+                </View>
+              )}
 
               {item.cliente_nombre ? (
                 <Text style={styles.saleClient}>
@@ -277,7 +312,10 @@ export default function CajaScreen() {
                 {!esAnulada ? (
                   <Pressable
                     disabled={anulandoId === item.id}
-                    onPress={() => confirmarAnulacion(item)}
+                    onPress={(e) => {
+                      e.stopPropagation();
+                      confirmarAnulacion(item);
+                    }}
                     style={styles.anularBtn}
                   >
                     <Text style={styles.anularBtnText}>
@@ -286,7 +324,7 @@ export default function CajaScreen() {
                   </Pressable>
                 ) : null}
               </View>
-            </View>
+            </Pressable>
           );
         }}
       />
@@ -653,5 +691,40 @@ const styles = StyleSheet.create({
   },
   mb8: {
     marginBottom: 8,
+  },
+  detailBox: {
+    backgroundColor: '#F8FAFC',
+    borderRadius: 10,
+    padding: 10,
+    marginBottom: 6,
+    gap: 4,
+  },
+  detailRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  detailItemText: {
+    fontSize: 13,
+    color: '#1E293B',
+    fontWeight: '600',
+    flex: 1,
+  },
+  detailItemSub: {
+    fontSize: 13,
+    color: '#0F172A',
+    fontWeight: '800',
+  },
+  detailMeta: {
+    fontSize: 12,
+    color: '#0F7A43',
+    fontWeight: '700',
+    marginTop: 4,
+  },
+  detailAnnulled: {
+    fontSize: 12,
+    color: '#B91C1C',
+    fontWeight: '700',
+    marginTop: 2,
   },
 });
