@@ -30,6 +30,7 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
+    "test": "node --test src/domain/money.test.ts src/store/useCarritoStore.test.ts",
     "test:money": "node --test src/domain/money.test.ts"
   },
   "private": true

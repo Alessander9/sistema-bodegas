@@ -25,7 +25,10 @@ import type {
   VentaConDetalle,
 } from '../domain/types';
 import { crearCliente, listarClientes } from '../repositories/fiados.repo';
-import { procesarVenta } from '../repositories/ventas.repo';
+import {
+  procesarVenta,
+  StockInsuficienteError,
+} from '../repositories/ventas.repo';
 import { BigButton } from './BigButton';
 
 export interface PaymentSheetProps {
@@ -34,6 +37,7 @@ export interface PaymentSheetProps {
   totalCentimos: Centimos;
   onClose: () => void;
   onSuccess: (venta: VentaConDetalle) => void;
+  onStockInsufficient?: (productoId: string) => void;
 }
 
 const BILLETES_CENTIMOS: Centimos[] = [1000, 2000, 5000, 10000];
@@ -44,6 +48,7 @@ export function PaymentSheet({
   totalCentimos,
   onClose,
   onSuccess,
+  onStockInsufficient,
 }: PaymentSheetProps) {
   const [metodo, setMetodo] = useState<MetodoPago | null>(null);
   const [recibidoStr, setRecibidoStr] = useState('');
@@ -110,6 +115,10 @@ export function PaymentSheet({
       }
       onSuccess(venta);
     } catch (e) {
+      if (e instanceof StockInsuficienteError && onStockInsufficient) {
+        onStockInsufficient(e.productoId);
+        return;
+      }
       setError(e instanceof Error ? e.message : 'No se pudo completar el cobro.');
     } finally {
       setSaving(false);

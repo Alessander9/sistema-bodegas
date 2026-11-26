@@ -484,6 +484,15 @@ export default function VenderScreen() {
         totalCentimos={totalCentimos}
         onClose={() => setPaymentVisible(false)}
         onSuccess={handleVentaExitosa}
+        onStockInsufficient={(productoId) => {
+          setPaymentVisible(false);
+          void obtenerProductoPorId(productoId).then((prod) => {
+            if (prod) {
+              sincronizarStockProducto(prod.id, prod.stock_actual);
+              setQuickStockProducto(prod);
+            }
+          });
+        }}
       />
 
       {/* Modal Venta Rápida (Monto Libre) */}

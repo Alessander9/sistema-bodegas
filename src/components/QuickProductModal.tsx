@@ -11,14 +11,22 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { parseSolesToCentimos } from '../domain/money';
+import {
+  centimosToDecimalString,
+  parseSolesToCentimos,
+} from '../domain/money';
 import type { Producto } from '../domain/types';
-import { crearProducto } from '../repositories/productos.repo';
+import {
+  actualizarProducto,
+  ajustarStock,
+  crearProducto,
+} from '../repositories/productos.repo';
 import { BigButton } from './BigButton';
 
 export interface QuickProductModalProps {
   visible: boolean;
   initialBarcode?: string | null;
+  productoEditar?: Producto | null;
   title?: string;
   submitLabel?: string;
   onClose: () => void;
@@ -28,11 +36,14 @@ export interface QuickProductModalProps {
 export function QuickProductModal({
   visible,
   initialBarcode,
-  title = 'Producto nuevo',
-  submitLabel = 'Guardar y agregar',
+  productoEditar = null,
+  title,
+  submitLabel,
   onClose,
   onCreated,
 }: QuickProductModalProps) {
+  const esEdicion = productoEditar !== null;
+
   const [codigoBarras, setCodigoBarras] = useState('');
   const [nombre, setNombre] = useState('');
   const [precioCompra, setPrecioCompra] = useState('');
@@ -44,7 +55,20 @@ export function QuickProductModal({
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (visible) {
+    if (!visible) return;
+    if (productoEditar) {
+      setCodigoBarras(productoEditar.codigo_barras ?? '');
+      setNombre(productoEditar.nombre);
+      setPrecioCompra(
+        centimosToDecimalString(productoEditar.precio_compra_centimos)
+      );
+      setPrecioVenta(
+        centimosToDecimalString(productoEditar.precio_venta_centimos)
+      );
+      setStockInicial(String(productoEditar.stock_actual));
+      setStockMinimo(String(productoEditar.stock_minimo));
+      setEsAccesoRapido(productoEditar.es_acceso_rapido === 1);
+    } else {
       setCodigoBarras(initialBarcode ?? '');
       setNombre('');
       setPrecioCompra('');
@@ -52,10 +76,10 @@ export function QuickProductModal({
       setStockInicial('1');
       setStockMinimo('3');
       setEsAccesoRapido(false);
-      setError(null);
-      setSaving(false);
     }
-  }, [visible, initialBarcode]);
+    setError(null);
+    setSaving(false);
+  }, [visible, initialBarcode, productoEditar]);
 
   const handleGuardar = async () => {
     setError(null);
@@ -79,7 +103,7 @@ export function QuickProductModal({
 
     const stockInt = Number.parseInt(stockInicial.trim(), 10);
     if (!Number.isInteger(stockInt) || stockInt < 0) {
-      setError('El stock inicial debe ser un número entero (0 o más).');
+      setError('El stock debe ser un número entero (0 o más).');
       return;
     }
 
@@ -91,22 +115,48 @@ export function QuickProductModal({
 
     setSaving(true);
     try {
-      const producto = await crearProducto({
-        codigo_barras: codigoBarras.trim() || null,
-        nombre: nombre.trim(),
-        precio_compra_centimos: compraCentimos,
-        precio_venta_centimos: ventaCentimos,
-        stock_inicial: stockInt,
-        stock_minimo: minimoInt,
-        es_acceso_rapido: esAccesoRapido,
-      });
-      onCreated(producto);
+      if (productoEditar) {
+        let actualizado = await actualizarProducto(productoEditar.id, {
+          codigo_barras: codigoBarras.trim() || null,
+          nombre: nombre.trim(),
+          precio_compra_centimos: compraCentimos,
+          precio_venta_centimos: ventaCentimos,
+          stock_minimo: minimoInt,
+          es_acceso_rapido: esAccesoRapido,
+        });
+        if (stockInt !== productoEditar.stock_actual) {
+          actualizado = await ajustarStock(
+            productoEditar.id,
+            stockInt,
+            'Ajuste desde edición de producto'
+          );
+        }
+        onCreated(actualizado);
+      } else {
+        const producto = await crearProducto({
+          codigo_barras: codigoBarras.trim() || null,
+          nombre: nombre.trim(),
+          precio_compra_centimos: compraCentimos,
+          precio_venta_centimos: ventaCentimos,
+          stock_inicial: stockInt,
+          stock_minimo: minimoInt,
+          es_acceso_rapido: esAccesoRapido,
+        });
+        onCreated(producto);
+      }
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo guardar el producto.');
+      setError(
+        e instanceof Error ? e.message : 'No se pudo guardar el producto.'
+      );
     } finally {
       setSaving(false);
     }
   };
+
+  const resolvedTitle =
+    title ?? (esEdicion ? 'Editar producto' : 'Producto nuevo');
+  const resolvedSubmit =
+    submitLabel ?? (esEdicion ? 'Guardar cambios' : 'Guardar y agregar');
 
   return (
     <Modal
@@ -121,7 +171,7 @@ export function QuickProductModal({
       >
         <View style={styles.sheet}>
           <View style={styles.header}>
-            <Text style={styles.title}>{title}</Text>
+            <Text style={styles.title}>{resolvedTitle}</Text>
             <Pressable onPress={onClose} style={styles.closeBtn}>
               <Text style={styles.closeText}>Cerrar</Text>
             </Pressable>
@@ -131,7 +181,7 @@ export function QuickProductModal({
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
-            {initialBarcode ? (
+            {initialBarcode && !esEdicion ? (
               <View style={styles.barcodeBadge}>
                 <Text style={styles.barcodeBadgeLabel}>Código escaneado:</Text>
                 <Text style={styles.barcodeBadgeValue}>{initialBarcode}</Text>
@@ -157,7 +207,7 @@ export function QuickProductModal({
                 onChangeText={setNombre}
                 placeholder="Ej. Inca Kola 500ml"
                 placeholderTextColor="#94A3B8"
-                autoFocus
+                autoFocus={!esEdicion}
                 style={styles.input}
               />
             </View>
@@ -190,7 +240,9 @@ export function QuickProductModal({
 
             <View style={styles.row}>
               <View style={[styles.field, styles.half]}>
-                <Text style={styles.label}>Stock inicial *</Text>
+                <Text style={styles.label}>
+                  {esEdicion ? 'Stock actual *' : 'Stock inicial *'}
+                </Text>
                 <TextInput
                   value={stockInicial}
                   onChangeText={setStockInicial}
@@ -236,7 +288,7 @@ export function QuickProductModal({
             ) : null}
 
             <BigButton
-              title={submitLabel}
+              title={resolvedSubmit}
               onPress={handleGuardar}
               loading={saving}
               style={styles.submitBtn}

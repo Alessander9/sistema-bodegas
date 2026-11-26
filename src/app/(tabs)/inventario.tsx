@@ -27,6 +27,7 @@ export default function InventarioScreen() {
   const [totalPorAcabarse, setTotalPorAcabarse] = useState(0);
 
   const [nuevoVisible, setNuevoVisible] = useState(false);
+  const [productoEditar, setProductoEditar] = useState<Producto | null>(null);
   const [barcodeNuevo, setBarcodeNuevo] = useState<string | null>(null);
   const [scannerVisible, setScannerVisible] = useState(false);
   const [stockModalProd, setStockModalProd] = useState<Producto | null>(null);
@@ -136,7 +137,14 @@ export default function InventarioScreen() {
           const sinStock = item.stock_actual <= 0;
 
           return (
-            <View style={styles.card}>
+            <Pressable
+              onPress={() => {
+                setBarcodeNuevo(null);
+                setProductoEditar(item);
+                setNuevoVisible(true);
+              }}
+              style={styles.card}
+            >
               <View style={styles.cardMain}>
                 <View style={styles.flex1}>
                   <Text style={styles.prodName}>{item.nombre}</Text>
@@ -166,14 +174,17 @@ export default function InventarioScreen() {
                   </View>
 
                   <Pressable
-                    onPress={() => setStockModalProd(item)}
+                    onPress={(e) => {
+                      e.stopPropagation();
+                      setStockModalProd(item);
+                    }}
                     style={styles.ingresarBtn}
                   >
                     <Text style={styles.ingresarBtnText}>+ Ingresar</Text>
                   </Pressable>
                 </View>
               </View>
-            </View>
+            </Pressable>
           );
         }}
       />
@@ -181,11 +192,14 @@ export default function InventarioScreen() {
       <QuickProductModal
         visible={nuevoVisible}
         initialBarcode={barcodeNuevo}
-        title="Nuevo producto"
-        submitLabel="Guardar producto"
-        onClose={() => setNuevoVisible(false)}
+        productoEditar={productoEditar}
+        onClose={() => {
+          setNuevoVisible(false);
+          setProductoEditar(null);
+        }}
         onCreated={() => {
           setNuevoVisible(false);
+          setProductoEditar(null);
           void cargar();
         }}
       />

@@ -1,7 +1,11 @@
 import { create } from 'zustand';
-import { generarId } from '../db/client';
-import { assertCentimosEntero } from '../domain/money';
 import type { CarritoItem, Centimos, Producto } from '../domain/types';
+
+function generarKeyRapida(): string {
+  const ts = Date.now().toString(36);
+  const rand = Math.random().toString(36).slice(2, 10);
+  return `rapida:${ts}_${rand}`;
+}
 
 export type ResultadoStockCarrito =
   | { ok: true }
@@ -145,8 +149,11 @@ export const useCarritoStore = create<CarritoState>((set, get) => ({
   },
 
   agregarVentaRapida: (montoCentimos, descripcion) => {
-    const monto = assertCentimosEntero(montoCentimos, 'montoCentimos');
-    if (monto <= 0) {
+    if (
+      !Number.isFinite(montoCentimos) ||
+      !Number.isInteger(montoCentimos) ||
+      montoCentimos <= 0
+    ) {
       throw new Error('El monto de venta rápida debe ser mayor a S/ 0.00.');
     }
 
@@ -157,11 +164,11 @@ export const useCarritoStore = create<CarritoState>((set, get) => ({
         ...state.items,
         {
           tipo: 'VENTA_RAPIDA',
-          key: `rapida:${generarId()}`,
+          key: generarKeyRapida(),
           producto_id: null,
           nombre,
           cantidad: 1,
-          precio_unitario_centimos: monto,
+          precio_unitario_centimos: montoCentimos,
           costo_unitario_centimos: 0,
         },
       ],
