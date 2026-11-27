@@ -1,5 +1,19 @@
 This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
 
+## Agent skills
+
+### Issue tracker
+
+GitHub Issues (`Alessander9/sistema-bodegas`). See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Canonical triage labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context layout with `GLOSSARY.md` and `docs/adr/`. See `docs/agents/domain.md`.
+
 ## Expo has changed — do not trust your training data
 
 Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo, EAS, or React Native API:
