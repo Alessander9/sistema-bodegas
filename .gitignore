@@ -33,6 +33,9 @@ yarn-error.*
 # local env files
 .env*.local
 
+# local skill registry / tooling cache
+.atl/
+
 # typescript
 *.tsbuildinfo
 
